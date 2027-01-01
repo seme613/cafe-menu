@@ -6,61 +6,256 @@
   <title>Cafe Menu</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 0; background: #faf8f5; color: #222; }
-    header { background: #2c1e16; color: #fff; padding: 1.5rem 1rem; text-align: center; }
-    header h1 { margin: 0; font-size: 1.5rem; }
-    .container { max-width: 600px; margin: 0 auto; padding: 1rem; }
-    h2 { border-bottom: 2px solid #e0d6cc; padding-bottom: 0.3rem; margin-top: 1.5rem; color: #5c3d2e; }
-    .item { display: flex; justify-content: space-between; align-items: flex-start; padding: 0.85rem 0; border-bottom: 1px solid #eee; }
-    .item.sold-out { opacity: 0.5; }
-    .name { font-weight: 600; font-size: 1rem; }
-    .desc { font-size: 0.85rem; color: #666; margin-top: 0.2rem; }
-    .badge { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; margin-left: 6px; font-weight: 600; }
-    .fasting { background: #e6f4ea; color: #137333; }
-    .out { background: #fce8e6; color: #c5221f; }
-    .price { font-weight: 700; white-space: nowrap; margin-left: 1rem; }
+    :root {
+      --bg: #f7f3ee;
+      --card: #ffffff;
+      --ink: #241914;
+      --muted: #6e5e54;
+      --espresso: #3b2316;
+      --accent: #b86b35;
+      --border: #e7ddd4;
+      --fasting-bg: #e6f4ea;
+      --fasting-ink: #137333;
+      --out-bg: #fce8e6;
+      --out-ink: #c5221f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    header {
+      background: linear-gradient(135deg, #241914, #4a2e1f);
+      color: #fff;
+      padding: 1.6rem 1rem 1.3rem;
+      text-align: center;
+    }
+    header h1 { margin: 0; font-size: 1.65rem; letter-spacing: 0.3px; }
+    header p { margin: 0.35rem 0 0; color: #e8d9cc; font-size: 0.9rem; }
+
+    .sticky-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(247, 243, 238, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1rem;
+    }
+    .sticky-inner { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.6rem; }
+    .controls-row { display: flex; gap: 0.5rem; }
+    .search {
+      flex: 1;
+      padding: 0.6rem 0.8rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.95rem;
+    }
+    .filter-btn {
+      padding: 0.6rem 0.85rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .filter-btn.active { background: var(--espresso); color: #fff; border-color: var(--espresso); }
+
+    .pills {
+      display: flex;
+      gap: 0.45rem;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .pills::-webkit-scrollbar { display: none; }
+    .pill {
+      padding: 0.42rem 0.8rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .container { max-width: 720px; margin: 0 auto; padding: 1rem 1rem 3rem; }
+    .cat-title {
+      font-size: 1.15rem;
+      margin: 1.5rem 0 0.75rem;
+      color: var(--espresso);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 0.75rem; }
+    @media (min-width: 600px) { .grid { grid-template-columns: 1fr 1fr; } }
+
+    .card {
+      display: flex;
+      gap: 0.8rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0.75rem;
+      box-shadow: 0 2px 8px rgba(36, 25, 20, 0.04);
+    }
+    .card.sold-out { opacity: 0.58; }
+    .thumb {
+      width: 84px;
+      height: 84px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: #efe7df;
+    }
+    .thumb-placeholder {
+      width: 84px;
+      height: 84px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      background: #efe7df;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 1.4rem;
+    }
+    .card-body { flex: 1; min-width: 0; }
+    .top-line { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
+    .name { font-weight: 700; font-size: 0.98rem; line-height: 1.25; }
+    .price { font-weight: 800; color: var(--espresso); font-size: 0.92rem; white-space: nowrap; }
+    .desc { color: var(--muted); font-size: 0.82rem; margin-top: 0.3rem; line-height: 1.35; }
+    .badges { display: flex; gap: 0.35rem; margin-top: 0.45rem; flex-wrap: wrap; }
+    .badge { font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px; }
+    .fasting { background: var(--fasting-bg); color: var(--fasting-ink); }
+    .out { background: var(--out-bg); color: var(--out-ink); }
+    .empty { text-align: center; color: var(--muted); padding: 2.5rem 1rem; }
   </style>
 </head>
 <body>
   <header>
     <h1>Your Cafe Name</h1>
-    <p style="margin:4px 0 0; opacity:0.8; font-size:0.9rem;">Digital Menu</p>
+    <p>Freshly crafted • Scan, browse &amp; enjoy</p>
   </header>
-  <div class="container" id="menu">Loading menu...</div>
+
+  <div class="sticky-bar">
+    <div class="sticky-inner">
+      <div class="controls-row">
+        <input id="searchInput" class="search" type="search" placeholder="Search coffee, pastry, juice..." oninput="render()" />
+        <button id="fastingBtn" class="filter-btn" onclick="toggleFasting()">Fasting Only</button>
+      </div>
+      <div id="categoryPills" class="pills"></div>
+    </div>
+  </div>
+
+  <main class="container" id="menu">
+    <div class="empty">Loading menu...</div>
+  </main>
 
   <script>
     const SUPABASE_URL = 'https://lgfgjkcfbldfkmoamxyf.supabase.co';
     const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxnZmdqa2NmYmxkZmttb2FteHlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MjM4NzcsImV4cCI6MjExNDE5OTg3N30.QWRKL6lXya9h2spBKOKd4zuaR2MHq50jvvE_1hXnnW4';
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    async function loadMenu() {
-      const { data, error } = await sb.from('menu_items').select('*').order('category').order('name');
-      const container = document.getElementById('menu');
-      if (error) { container.innerHTML = 'Could not load menu.'; return; }
-      if (!data.length) { container.innerHTML = 'Menu items coming soon.'; return; }
+    let allItems = [];
+    let selectedCategory = 'All';
+    let fastingOnly = false;
 
-      const grouped = data.reduce((acc, item) => {
+    async function loadMenu() {
+      const { data, error } = await sb
+        .from('menu_items')
+        .select('*')
+        .order('category')
+        .order('name');
+
+      const container = document.getElementById('menu');
+      if (error) {
+        container.innerHTML = `<div class="empty">Error: ${error.message}</div>`;
+        return;
+      }
+      allItems = data || [];
+      buildPills();
+      render();
+    }
+
+    function buildPills() {
+      const categories = ['All', ...new Set(allItems.map(i => i.category).filter(Boolean))];
+      const pillsEl = document.getElementById('categoryPills');
+      pillsEl.innerHTML = categories.map(cat => `
+        <button class="pill ${cat === selectedCategory ? 'active' : ''}" onclick="selectCategory('${cat.replace(/'/g, "\\'")}')">${cat}</button>
+      `).join('');
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      buildPills();
+      render();
+    }
+
+    function toggleFasting() {
+      fastingOnly = !fastingOnly;
+      document.getElementById('fastingBtn').classList.toggle('active', fastingOnly);
+      render();
+    }
+
+    function render() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const filtered = allItems.filter(item => {
+        if (selectedCategory !== 'All' && item.category !== selectedCategory) return false;
+        if (fastingOnly && !item.is_fasting) return false;
+        if (q) {
+          const hay = `${item.name} ${item.category} ${item.description || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const container = document.getElementById('menu');
+      if (!filtered.length) {
+        container.innerHTML = '<div class="empty">No matching items found.</div>';
+        return;
+      }
+
+      const grouped = filtered.reduce((acc, item) => {
         (acc[item.category] = acc[item.category] || []).push(item);
         return acc;
       }, {});
 
       container.innerHTML = Object.entries(grouped).map(([cat, items]) => `
-        <h2>${cat}</h2>
-        ${items.map(i => `
-          <div class="item ${i.is_available ? '' : 'sold-out'}">
-            <div>
-              <div class="name">
-                ${i.name}
-                ${i.is_fasting ? '<span class="badge fasting">Fasting</span>' : ''}
-                ${!i.is_available ? '<span class="badge out">Sold Out</span>' : ''}
+        <h2 class="cat-title"><span>${cat}</span><span style="font-size:0.8rem;color:var(--muted);">${items.length}</span></h2>
+        <div class="grid">
+          ${items.map(i => `
+            <article class="card ${i.is_available ? '' : 'sold-out'}">
+              ${i.image_url
+                ? `<img class="thumb" src="${i.image_url}" alt="${i.name}" loading="lazy" />`
+                : `<div class="thumb-placeholder">☕</div>`}
+              <div class="card-body">
+                <div class="top-line">
+                  <div class="name">${i.name}</div>
+                  <div class="price">${i.price} ETB</div>
+                </div>
+                ${i.description ? `<div class="desc">${i.description}</div>` : ''}
+                <div class="badges">
+                  ${i.is_fasting ? '<span class="badge fasting">Fasting</span>' : ''}
+                  ${!i.is_available ? '<span class="badge out">Sold Out</span>' : ''}
+                </div>
               </div>
-              ${i.description ? `<div class="desc">${i.description}</div>` : ''}
-            </div>
-            <div class="price">${i.price} ETB</div>
-          </div>
-        `).join('')}
+            </article>
+          `).join('')}
+        </div>
       `).join('');
     }
+
     loadMenu();
   </script>
 </body>

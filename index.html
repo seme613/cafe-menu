@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cafe Menu</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #faf8f5; color: #222; }
+    header { background: #2c1e16; color: #fff; padding: 1.5rem 1rem; text-align: center; }
+    header h1 { margin: 0; font-size: 1.5rem; }
+    .container { max-width: 600px; margin: 0 auto; padding: 1rem; }
+    h2 { border-bottom: 2px solid #e0d6cc; padding-bottom: 0.3rem; margin-top: 1.5rem; color: #5c3d2e; }
+    .item { display: flex; justify-content: space-between; align-items: flex-start; padding: 0.85rem 0; border-bottom: 1px solid #eee; }
+    .item.sold-out { opacity: 0.5; }
+    .name { font-weight: 600; font-size: 1rem; }
+    .desc { font-size: 0.85rem; color: #666; margin-top: 0.2rem; }
+    .badge { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; margin-left: 6px; font-weight: 600; }
+    .fasting { background: #e6f4ea; color: #137333; }
+    .out { background: #fce8e6; color: #c5221f; }
+    .price { font-weight: 700; white-space: nowrap; margin-left: 1rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Your Cafe Name</h1>
+    <p style="margin:4px 0 0; opacity:0.8; font-size:0.9rem;">Digital Menu</p>
+  </header>
+  <div class="container" id="menu">Loading menu...</div>
+
+  <script>
+    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+    const SUPABASE_KEY = 'YOUR_ANON_KEY';
+    const sb = window.supabase.createClient(https://lgfgjkcfbldfkmoamxyf.supabase.co/rest/v1/, eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxnZmdqa2NmYmxkZmttb2FteHlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MjM4NzcsImV4cCI6MjExNDE5OTg3N30.QWRKL6lXya9h2spBKOKd4zuaR2MHq50jvvE_1hXnnW4);
+
+    async function loadMenu() {
+      const { data, error } = await sb.from('menu_items').select('*').order('category').order('name');
+      const container = document.getElementById('menu');
+      if (error) { container.innerHTML = 'Could not load menu.'; return; }
+      if (!data.length) { container.innerHTML = 'Menu items coming soon.'; return; }
+
+      const grouped = data.reduce((acc, item) => {
+        (acc[item.category] = acc[item.category] || []).push(item);
+        return acc;
+      }, {});
+
+      container.innerHTML = Object.entries(grouped).map(([cat, items]) => `
+        <h2>${cat}</h2>
+        ${items.map(i => `
+          <div class="item ${i.is_available ? '' : 'sold-out'}">
+            <div>
+              <div class="name">
+                ${i.name}
+                ${i.is_fasting ? '<span class="badge fasting">Fasting</span>' : ''}
+                ${!i.is_available ? '<span class="badge out">Sold Out</span>' : ''}
+              </div>
+              ${i.description ? `<div class="desc">${i.description}</div>` : ''}
+            </div>
+            <div class="price">${i.price} ETB</div>
+          </div>
+        `).join('')}
+      `).join('');
+    }
+    loadMenu();
+  </script>
+</body>
+</html>

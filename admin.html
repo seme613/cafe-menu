@@ -6,40 +6,48 @@
   <title>Manager - Cafe Menu</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 1rem; background: #f4f4f4; }
-    .card { background: #fff; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-    input, select, button { width: 100%; padding: 0.65rem; margin: 0.35rem 0; box-sizing: border-box; font-size: 1rem; border-radius: 6px; border: 1px solid #ccc; }
-    button { background: #2c1e16; color: #fff; border: none; cursor: pointer; font-weight: 600; }
-    button.secondary { background: #666; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 1rem; background: #f5f2ee; color: #241914; }
+    .card { background: #fff; padding: 1rem; border-radius: 12px; margin-bottom: 1rem; border: 1px solid #e6ddd4; }
+    input, button { width: 100%; padding: 0.68rem; margin: 0.35rem 0; font-size: 0.98rem; border-radius: 8px; border: 1px solid #cfc4b8; }
+    button { background: #3b2316; color: #fff; border: none; font-weight: 700; cursor: pointer; }
+    button.secondary { background: #6e5e54; }
     button.danger { background: #c5221f; }
-    .row { display: flex; gap: 0.5rem; }
-    .item-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding: 0.6rem 0; gap: 0.5rem; }
-    .item-actions { display: flex; gap: 0.3rem; }
-    .item-actions button { width: auto; padding: 0.4rem 0.6rem; font-size: 0.8rem; margin: 0; }
+    .item-row { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; border-bottom: 1px solid #eee; padding: 0.65rem 0; }
+    .item-left { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+    .mini-thumb { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: #efe7df; flex-shrink: 0; }
+    .item-actions { display: flex; gap: 0.3rem; flex-shrink: 0; }
+    .item-actions button { width: auto; padding: 0.42rem 0.6rem; font-size: 0.78rem; margin: 0; }
     .hidden { display: none; }
   </style>
 </head>
 <body>
-  <h2>Menu Manager</h2>
+  <h2>Cafe Menu Manager</h2>
 
   <div id="loginBox" class="card">
     <input type="email" id="email" placeholder="Manager Email" />
     <input type="password" id="password" placeholder="Password" />
     <button onclick="login()">Sign In</button>
-    <p id="loginMsg" style="color:red;"></p>
+    <p id="loginMsg" style="color:#c5221f;"></p>
   </div>
 
   <div id="adminBox" class="hidden">
     <div class="card">
-      <h3 style="margin-top:0;">Add / Update Item</h3>
+      <h3 style="margin-top:0;" id="formTitle">Add New Item</h3>
       <input type="hidden" id="editId" />
-      <input type="text" id="name" placeholder="Item name (e.g., Macchiato)" />
+      <input type="hidden" id="existingImageUrl" />
+      <input type="text" id="name" placeholder="Item name (e.g., Caramel Macchiato)" />
       <input type="text" id="category" placeholder="Category (e.g., Hot Drinks)" />
       <input type="text" id="description" placeholder="Short description (optional)" />
       <input type="number" id="price" placeholder="Price in ETB" />
-      <label><input type="checkbox" id="is_fasting" style="width:auto;" /> Fasting Option</label>
-      <button onclick="saveItem()">Save Item</button>
+      <label style="display:block; margin-top:0.4rem; font-size:0.9rem;">Photo (JPG/PNG/WebP)</label>
+      <input type="file" id="imageFile" accept="image/*" />
+      <label style="display:flex; align-items:center; gap:0.4rem; margin-top:0.4rem;">
+        <input type="checkbox" id="is_fasting" style="width:auto; margin:0;" /> Fasting Option
+      </label>
+      <button id="saveBtn" onclick="saveItem()">Save Item</button>
       <button class="secondary" onclick="resetForm()">Clear</button>
+      <p id="statusMsg" style="font-size:0.9rem; color:#3b2316;"></p>
     </div>
 
     <div class="card">
@@ -76,16 +84,28 @@
       checkAuth();
     }
 
+    async function uploadImage(file) {
+      const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+      const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+      const { error } = await sb.storage.from('menu-images').upload(path, file, { upsert: false });
+      if (error) throw error;
+      const { data } = sb.storage.from('menu-images').getPublicUrl(path);
+      return data.publicUrl;
+    }
+
     async function loadItems() {
       const { data } = await sb.from('menu_items').select('*').order('category').order('name');
       document.getElementById('list').innerHTML = (data || []).map(i => `
         <div class="item-row">
-          <div>
-            <strong>${i.name}</strong> (${i.price} ETB)<br/>
-            <small>${i.category} • ${i.is_available ? 'Available' : 'Sold Out'}</small>
+          <div class="item-left">
+            <img class="mini-thumb" src="${i.image_url || ''}" onerror="this.style.visibility='hidden'" />
+            <div>
+              <strong>${i.name}</strong> (${i.price} ETB)<br/>
+              <small>${i.category} • ${i.is_available ? 'Available' : 'Sold Out'}</small>
+            </div>
           </div>
           <div class="item-actions">
-            <button onclick="toggleStock('${i.id}', ${!i.is_available})">${i.is_available ? 'Mark Out' : 'Restock'}</button>
+            <button onclick="toggleStock('${i.id}', ${!i.is_available})">${i.is_available ? 'Out' : 'In'}</button>
             <button class="secondary" onclick='editItem(${JSON.stringify(i)})'>Edit</button>
             <button class="danger" onclick="deleteItem('${i.id}')">Del</button>
           </div>
@@ -94,30 +114,54 @@
     }
 
     async function saveItem() {
+      const btn = document.getElementById('saveBtn');
+      const status = document.getElementById('statusMsg');
       const id = document.getElementById('editId').value;
-      const payload = {
-        name: document.getElementById('name').value.trim(),
-        category: document.getElementById('category').value.trim(),
-        description: document.getElementById('description').value.trim(),
-        price: Number(document.getElementById('price').value),
-        is_fasting: document.getElementById('is_fasting').checked
-      };
-      if (!payload.name || !payload.category || !payload.price) return alert('Name, category, and price are required.');
+      const name = document.getElementById('name').value.trim();
+      const category = document.getElementById('category').value.trim();
+      const description = document.getElementById('description').value.trim();
+      const price = Number(document.getElementById('price').value);
+      const is_fasting = document.getElementById('is_fasting').checked;
+      const file = document.getElementById('imageFile').files[0];
 
-      if (id) await sb.from('menu_items').update(payload).eq('id', id);
-      else await sb.from('menu_items').insert(payload);
+      if (!name || !category || !price) {
+        alert('Name, category, and price are required.');
+        return;
+      }
 
-      resetForm();
-      loadItems();
+      btn.disabled = true;
+      status.textContent = file ? 'Uploading image...' : 'Saving...';
+
+      try {
+        let image_url = document.getElementById('existingImageUrl').value || null;
+        if (file) image_url = await uploadImage(file);
+
+        const payload = { name, category, description, price, is_fasting, image_url };
+        const res = id
+          ? await sb.from('menu_items').update(payload).eq('id', id)
+          : await sb.from('menu_items').insert(payload);
+
+        if (res.error) throw res.error;
+        resetForm();
+        status.textContent = 'Saved!';
+        loadItems();
+      } catch (err) {
+        status.textContent = 'Error: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     function editItem(i) {
+      document.getElementById('formTitle').textContent = 'Edit Item';
       document.getElementById('editId').value = i.id;
+      document.getElementById('existingImageUrl').value = i.image_url || '';
       document.getElementById('name').value = i.name;
       document.getElementById('category').value = i.category;
       document.getElementById('description').value = i.description || '';
       document.getElementById('price').value = i.price;
       document.getElementById('is_fasting').checked = !!i.is_fasting;
+      document.getElementById('imageFile').value = '';
       window.scrollTo(0, 0);
     }
 
@@ -134,8 +178,10 @@
     }
 
     function resetForm() {
+      document.getElementById('formTitle').textContent = 'Add New Item';
       document.getElementById('editId').value = '';
-      ['name', 'category', 'description', 'price'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('existingImageUrl').value = '';
+      ['name', 'category', 'description', 'price', 'imageFile'].forEach(id => document.getElementById(id).value = '');
       document.getElementById('is_fasting').checked = false;
     }
 
